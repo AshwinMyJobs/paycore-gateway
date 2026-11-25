@@ -1,0 +1,88 @@
+
+Architecture Design Document (ADD): Payment Gateway Platform
+
+
+1. Document Metadata
+
+• Project Name: PayCore Gateway (Full-Stack Reference Architecture)
+• Author / Architect: Principal / Lead Engineer
+• Status: Approved for Implementation
+• Primary Stack: Java 21 (Spring Boot 3), React 18 (TypeScript), PostgreSQL 16, Redis 7, Apache Kafka, Docker
+
+2. Executive Summary & Domain Scope
+
+A fault-tolerant, strongly consistent Payment Gateway API enabling merchants to accept online payments (Cards as primary rail, UPI/NetBanking via pluggable adapters), track immutable double-entry ledgers, issue refunds, and receive asynchronous status updates via webhooks.
+
+Key Domain Actors
+
+• Customer: End-user initiating payment via the Hosted Checkout UI.
+• Merchant: Business integrating the gateway via REST APIs and Merchant Dashboard.
+• Payment Gateway (Our System): Orchestrates payment state, enforces idempotency, records ledgers, and routes bank requests.
+• PSP / Acquiring Bank: Merchant-side financial processor handling settlement.
+• Card Network / Payment Rail: Routing network (Visa/Mastercard for Cards; NPCI for UPI).
+• Issuing Bank: Customer's bank authorizing funds.
+
+3. Requirements & Architectural Trade-Offs
+
+
+Functional Requirements (FR)
+
+1. Pay-In Processing: Two-step Authorization (hold funds) and Capture (confirm funds) flow.
+2. Idempotent APIs: Guarantee zero duplicate charges on client/network retries using Idempotency-Key.
+3. Double-Entry Ledger: Immutable, append-only accounting log (DEBIT / CREDIT pairs) for every state transition.
+4. Asynchronous Webhooks: Reliable push notifications to Merchant callback URLs upon terminal payment states.
+5. Refunds & Settlements: Support merchant-initiated refunds and batch end-of-day payout calculations.
+
+Non-Functional Requirements (NFR) & CAP Trade-Offs
+
+• Strong Consistency over Availability (CP): Financial transactions prioritize ACID compliance and zero data loss over eventual consistency.
+• High Durability: Database commits (fsync) and Transactional Outbox writes must succeed before returning 200/202 to clients.
+• Low Latency: Gateway processing overhead < 300ms (excluding external bank network latency).
+• Resilience: Circuit breakers and timeouts isolate slow external banking APIs.
+
+4. High-Level Microservices Architecture
+
+
+Component / Service	Technology	Core Responsibility
+Frontend: Checkout & Portal	React 18, TypeScript, Tailwind	Hosted Checkout Modal (Card/UPI) + Merchant Dashboard (Txns, Refunds, Webhook Logs).
+API Gateway	Spring Cloud Gateway	Auth (API Key/HMAC), Rate Limiting (Redis), SSL termination, request routing.
+Payment Service	Java 21, Spring Boot 3	Payment state machine (INITIATED → AUTHORIZED → CAPTURED), idempotency, Outbox publisher.
+PSP Connector Service	Java 21, Resilience4j	Strategy-pattern adapters for external banks/rails; circuit breakers & timeout handling.
+Ledger Service	Java 21, PostgreSQL	Kafka consumer writing immutable double-entry accounting records.
+Notification Service	Java 21, Kafka	Dispatches Merchant HTTP webhooks with exponential backoff & Dead Letter Queue (DLQ).
+
+
+5. End-to-End Transaction & Failure Strategy
+
+1. Sync Path: React Checkout → API Gateway → Payment Service checks Redis + PostgreSQL for Idempotency-Key, calls PSP Connector, updates payment status, and writes an event to the Transactional Outbox in a single ACID transaction.
+2. Async Path: Outbox relay publishes PAYMENT_CAPTURED to Kafka. Independent consumers update the Double-Entry Ledger, calculate Merchant Settlements, and fire Merchant Webhooks.
+3. Failure Handling:
+	• Client Retries: Handled via Idempotency-Key unique constraint + Redis lock.
+	• Bank Timeouts: Payment marked PENDING; background Reconciliation Poller queries bank status.
+	• Merchant Server Down: Kafka retry topics with exponential backoff → DLQ surfaced on React Dashboard.
+
+6. Target Local Development Stack (Dockerized)
+
+• Runtime & Backend: Java 21 (Virtual Threads enabled), Spring Boot 3.x, Maven/Gradle
+• Frontend: Node.js 20+, React 18 + Vite + TypeScript
+• Infrastructure (Docker Compose): PostgreSQL 16, Redis 7, Apache Kafka (KRaft mode)
+
+
+7. Implementation Roadmap & Setup Log
+
+
+Phase Status Tracker
+
+• Phase 1: Domain & Jargon – Defined 6 core actors, Authorization vs. Capture flow, Idempotency, Double-Entry Ledger, and Webhooks.
+• Phase 2: High-Level Design (HLD) – Defined FR/NFR trade-offs (CP over AP), 5 core microservices, Sync + Async (Transactional Outbox + Kafka) flow, and failure recovery.
+• Phase 3: Tech Stack & Architecture Doc – Locked in Java 21, Spring Boot 3, React 18 (TypeScript), PostgreSQL 16, Redis 7, and Kafka (KRaft).
+• Phase 4: Environment & Repo Setup (In Progress)
+	• Step 4.1: Initialized local Git monorepo (paycore-gateway) with docs/, infra/, backend/, and frontend/ structure.
+	• Step 4.2: Configure infra/docker-compose.yml for PostgreSQL, Redis, and Kafka.
+• Phase 5: Backend Implementation (Java 21 Microservices)
+	• Step 5.1: payment-service (REST APIs, Idempotency check, State Machine, Transactional Outbox).
+	• Step 5.2: psp-connector-service (Mock Bank/Card & UPI Strategy adapters + Resilience4j Circuit Breaker).
+	• Step 5.3: ledger-service & notification-service (Kafka consumers for Double-Entry accounting & Merchant Webhooks).
+• Phase 6: Frontend Implementation (React 18 + TypeScript)
+	• Step 6.1: Hosted Checkout Modal (Card/UPI payment simulator).
+	• Step 6.2: Merchant Dashboard (Live transactions, Refunds, Webhook logs).
