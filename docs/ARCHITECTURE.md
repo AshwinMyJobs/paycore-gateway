@@ -86,3 +86,11 @@ Phase Status Tracker
 • Phase 6: Frontend Implementation (React 18 + TypeScript)
 	• Step 6.1: Hosted Checkout Modal (Card/UPI payment simulator).
 	• Step 6.2: Merchant Dashboard (Live transactions, Refunds, Webhook logs).
+	
+	
+# 1. Start PostgreSQL, Redis, and Kafka in the background
+docker compose -f infra/docker-compose.yml up -d
+
+# 2. Check that all 3 containers are Up / Healthy
+docker ps
+
