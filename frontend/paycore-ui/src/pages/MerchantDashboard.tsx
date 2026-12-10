@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { StatusBadge } from '../components/StatusBadge';
+
 
 interface PaymentTransaction {
   id: string;
@@ -23,7 +25,8 @@ export function MerchantDashboard() {
       setIsLoading(false);
     }, 800);
   }, []);
-    if (isLoading) {
+  
+  if (isLoading) {
     return <p style={{ textAlign: 'center', marginTop: '40px' }}>Loading transactions...</p>;
   }
 
@@ -47,7 +50,7 @@ export function MerchantDashboard() {
               <td>{txn.id}</td>
               <td>₹{txn.amount.toFixed(2)}</td>
               <td>{txn.paymentType}</td>
-              <td><strong>{txn.status}</strong></td>
+              <td><StatusBadge status={txn.status} /></td>
               <td>{txn.createdAt}</td>
             </tr>
           ))}
