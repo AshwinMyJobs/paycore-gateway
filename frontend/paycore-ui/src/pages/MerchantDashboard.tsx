@@ -6,7 +6,7 @@ interface PaymentTransaction {
   id: string;
   amount: number;
   paymentType: 'CARD' | 'UPI';
-  status: 'CAPTURED' | 'PENDING' | 'FAILED';
+  status: 'CAPTURED' | 'PENDING' | 'FAILED' | 'REFUNDED';
   createdAt: string;
 }
 
@@ -25,7 +25,16 @@ export function MerchantDashboard() {
       setIsLoading(false);
     }, 800);
   }, []);
-  
+
+  const handleRefund = (transactionId: string) => {
+    setTransactions((prevTransactions) =>
+      prevTransactions.map((txn) =>
+        txn.id === transactionId ? { ...txn, status: 'REFUNDED' } : txn
+      )
+    );
+  };
+
+
   if (isLoading) {
     return <p style={{ textAlign: 'center', marginTop: '40px' }}>Loading transactions...</p>;
   }
@@ -42,6 +51,8 @@ export function MerchantDashboard() {
             <th>Method</th>
             <th>Status</th>
             <th>Timestamp</th>
+            <th>Timestamp</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -52,6 +63,17 @@ export function MerchantDashboard() {
               <td>{txn.paymentType}</td>
               <td><StatusBadge status={txn.status} /></td>
               <td>{txn.createdAt}</td>
+              <td>
+                {txn.status === 'CAPTURED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleRefund(txn.id)}
+                    style={{ padding: '4px 10px', cursor: 'pointer' }}
+                  >
+                    Refund
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
