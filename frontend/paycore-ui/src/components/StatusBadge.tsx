@@ -1,5 +1,5 @@
 interface StatusBadgeProps {
-  status: 'CAPTURED' | 'PENDING' | 'FAILED';
+  status: 'CAPTURED' | 'PENDING' | 'FAILED' | 'REFUNDED';
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {
@@ -7,6 +7,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
     CAPTURED: { bg: '#dcfce7', text: '#166534' },
     PENDING: { bg: '#fef9c3', text: '#854d0e' },
     FAILED: { bg: '#fee2e2', text: '#991b1b' },
+    REFUNDED: { bg: '#e0e7ff', text: '#3730a3' },
   };
 
   const style = colors[status];
