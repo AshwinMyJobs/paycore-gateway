@@ -18,11 +18,12 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        default_schema: ledger
 
   flyway:
     enabled: true
-    table: flyway_schema_history_ledger
-    baseline-on-migrate: true
+    default-schema: ledger
+    create-schemas: true
     locations: classpath:db/migration
 
   kafka:
