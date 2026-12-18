@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
-import { CheckoutPage } from './pages/CheckoutPage';
+import { CheckoutPage } from './pages/CheckoutPage.tsx';
 import { MerchantDashboard } from './pages/MerchantDashboard';
 
 function App() {

@@ -13,24 +13,30 @@ export function MerchantDashboard() {
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [balanceInr, setBalanceInr] = useState<number>(0);
+  const [selectedMerchant, setSelectedMerchant] = useState('MERCH-AMAZON-01');
+
 
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/v1/payments?merchantId=MERCH-ACME-01')
+    setIsLoading(true);
+    fetch(`http://localhost:8080/api/v1/payments?merchantId=${selectedMerchant}`)
       .then((res) => res.json())
       .then((data) => {
         setTransactions(data);
         setIsLoading(false);
       })
       .catch(() => setIsLoading(false));
+
     fetchBalance();
-  }, []);
+  }, [selectedMerchant]);
+
 
   const fetchBalance = () => {
-    fetch('http://localhost:8081/api/v1/ledger/balance?merchantId=MERCH-ACME-01')
+    fetch(`http://localhost:8081/api/v1/ledger/balance?merchantId=${selectedMerchant}`)
       .then((res) => res.json())
       .then((data) => setBalanceInr(data.availableBalanceInr ?? 0));
   };
+
 
 
   const handleRefund = async (transactionId: string) => {
@@ -51,6 +57,22 @@ export function MerchantDashboard() {
   return (
     <div style={{ maxWidth: '850px', margin: '40px auto', fontFamily: 'sans-serif' }}>
       <h2>Merchant Dashboard (MERCH-ACME-01)</h2>
+      <div style={{ marginBottom: '15px' }}>
+        <label htmlFor="tenant-select" style={{ marginRight: '10px', fontWeight: 'bold' }}>
+          Select Tenant:
+        </label>
+        <select
+          id="tenant-select"
+          value={selectedMerchant}
+          onChange={(e) => setSelectedMerchant(e.target.value)}
+          style={{ padding: '6px 12px', borderRadius: '6px' }}
+        >
+          <option value="MERCH-AMAZON-01">Amazon (MERCH-AMAZON-01)</option>
+          <option value="MERCH-FLIPKART-01">Flipkart (MERCH-FLIPKART-01)</option>
+          <option value="MERCH-SWIGGY-01">Swiggy (MERCH-SWIGGY-01)</option>
+        </select>
+      </div>
+
       <div
         style={{
           padding: '12px 16px',
