@@ -87,7 +87,45 @@ Phase Status Tracker
 	• Step 6.1: Hosted Checkout Modal (Card/UPI payment simulator).
 	• Step 6.2: Merchant Dashboard (Live transactions, Refunds, Webhook logs).
 	
-	
+
+All stages completed now moving on to implementing stage 2
+
+---
+---
+
+## 7. Multi-Tenant SaaS Architecture & API Gateway
+
+`paycore-gateway` operates as a **multi-tenant payment platform** serving multiple merchant tenants (**Amazon**, **Flipkart**, and **Swiggy**) over shared microservices while enforcing tenant isolation, authentication, and noisy-neighbor protection.
+
+### Multi-Tenant Request Flow
+
+```text
+[React Multi-Tenant UI :5173]
+   ├── Amazon   (X-API-Key: pk_live_amazon)
+   ├── Flipkart (X-API-Key: pk_live_flipkart)
+   └── Swiggy   (X-API-Key: pk_live_swiggy)
+          │
+          ▼
+[Spring Cloud API Gateway :8000]
+   ├── 1. Validates X-API-Key ──► Injects trusted X-Tenant-Id header
+   └── 2. Redis Token-Bucket Rate Limiter (keyed by X-Tenant-Id ──► HTTP 429 on burst)
+          │
+          ├── /api/v1/payments/** ──► [payment-service :8080] ──► PostgreSQL (public) + Kafka
+          └── /api/v1/ledger/**   ──► [settlement-ledger-service :8081] ──► PostgreSQL (ledger)
+```
+
+### Architectural Decisions
+* **Shared Compute + Tenant Isolation (Pool + Schema-per-Service Model):** A single deployment of `payment-service` and `settlement-ledger-service` serves all tenants dynamically via `merchant_id` (`tenant_id`) partitioning, while Flyway isolates service schemas (`public` vs. `ledger`).
+* **Unified Edge Entry Point (`api-gateway` on Port `8000`):** Spring Cloud Gateway exposes one single origin to frontend clients and routes traffic internally to downstream microservices.
+* **Tenant Authentication & Anti-Spoofing (`X-API-Key` → `X-Tenant-Id`):** The gateway validates each merchant's API key and injects a trusted `X-Tenant-Id` header downstream so tenants cannot spoof another merchant's payload.
+* **Noisy-Neighbor Protection (Per-Tenant Redis Rate Limiting):** A custom `KeyResolver` on `X-Tenant-Id` paired with Redis Token-Bucket rate limiting caps burst traffic per merchant tier (`HTTP 429 Too Many Requests`), ensuring a flash sale on one tenant never degrades latency for others.
+
+### Implementation Status
+- [x] **Multi-Tenant Checkout Simulator (Frontend):** Side-by-side checkout cards for Amazon (`MERCH-AMAZON-01`), Flipkart (`MERCH-FLIPKART-01`), and Swiggy (`MERCH-SWIGGY-01`), each sending its own `X-API-Key`, `merchantId`, and unique `Idempotency-Key`.
+- [x] **Tenant-Isolated Merchant Dashboard (Frontend):** Dynamic tenant switcher querying isolated payment histories and net double-entry ledger balances per merchant.
+- [ ] **Spring Cloud Gateway (`backend/api-gateway`):** Configure reactive routing, `X-API-Key` authentication filter, and Redis Token-Bucket per-tenant rate limiting.
+
+
 # 1. Start PostgreSQL, Redis, and Kafka in the background
 docker compose -f infra/docker-compose.yml up -d
 
